@@ -1,0 +1,1157 @@
+<!DOCTYPE html>
+<html lang="zh-TW" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>佩珀爾幻象 (Pepper's Ghost) 發光線稿轉換器</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Google Fonts: Noto Sans TC 與 Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- 引入 FontAwesome 圖示 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans TC', sans-serif;
+            background-color: #090a0f;
+            color: #e2e8f0;
+            overflow-x: hidden;
+        }
+
+        /* 自訂滑桿樣式 */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: #1e293b;
+            height: 6px;
+            border-radius: 999px;
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #00f2fe 0%, #b465da 100%);
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(0, 242, 254, 0.6);
+            transition: transform 0.15s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+
+        /* 霓虹邊框與發光特效 */
+        .neon-border {
+            border: 1px solid rgba(0, 242, 254, 0.25);
+            box-shadow: 0 0 20px rgba(0, 242, 254, 0.08);
+        }
+        .neon-btn {
+            background: linear-gradient(135deg, #00f2fe 0%, #4facfe 50%, #b465da 100%);
+            box-shadow: 0 4px 15px rgba(79, 172, 254, 0.4);
+            transition: all 0.2s ease;
+        }
+        .neon-btn:hover {
+            box-shadow: 0 6px 22px rgba(180, 101, 218, 0.6);
+            transform: translateY(-1px);
+        }
+        .neon-btn:active {
+            transform: translateY(1px);
+        }
+
+        /* 隱藏滾動條但保持可滾動 */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        /* 全螢幕投影模式 */
+        #fullscreen-overlay {
+            position: fixed;
+            inset: 0;
+            background-color: #000000;
+            z-index: 9999;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            touch-action: manipulation;
+        }
+        #fullscreen-overlay.active {
+            display: flex;
+        }
+        #fullscreen-overlay img {
+            max-width: 100vw;
+            max-height: 100vh;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- 頂部導覽列 -->
+    <header class="border-b border-slate-800/80 bg-slate-950/80 backdrop-blur-md sticky top-0 z-30">
+        <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-cyan-400 via-blue-500 to-purple-500 flex items-center justify-center shadow-lg shadow-cyan-500/20">
+                    <i class="fa-solid fa-cube text-slate-950 text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="text-base sm:text-lg font-bold bg-clip-text text-transparent bg-gradient-to-r from-cyan-300 via-blue-300 to-purple-400">
+                        佩珀爾幻象全息線稿轉換器
+                    </h1>
+                    <p class="text-[11px] text-slate-400 hidden sm:block">16:9 單側反射片專用 • 藍紫青霓虹發光引擎</p>
+                </div>
+            </div>
+            <button id="btn-help" class="text-xs px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition flex items-center gap-1.5">
+                <i class="fa-regular fa-circle-question text-cyan-400"></i>
+                <span>使用說明</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- 主要內容區 -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-5 grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- 左側/上方：16:9 投影畫布預覽與手機相簿保存區 (佔 7 欄) -->
+        <div class="lg:col-span-7 flex flex-col space-y-4">
+            
+            <!-- 預覽容器 -->
+            <div class="bg-slate-900/60 rounded-2xl p-3 sm:p-4 neon-border flex flex-col">
+                <div class="flex items-center justify-between mb-2.5 px-1">
+                    <div class="flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
+                        <span class="text-xs font-semibold tracking-wider text-slate-300 uppercase">16:9 投影預覽 (1920 × 1080)</span>
+                    </div>
+                    <button id="btn-fullscreen" class="text-xs px-3 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 transition flex items-center gap-1.5 font-medium">
+                        <i class="fa-solid fa-expand"></i>
+                        <span>全螢幕投影測試</span>
+                    </button>
+                </div>
+
+                <!-- 16:9 顯示區：使用生成的 <img> 方便手機使用者直接長按儲存 -->
+                <div class="relative w-full aspect-video bg-black rounded-xl overflow-hidden border border-slate-800 shadow-2xl flex items-center justify-center group">
+                    <!-- 隱藏的高解析度工作畫布 -->
+                    <canvas id="output-canvas" width="1920" height="1080" class="hidden"></canvas>
+                    
+                    <!-- 實際顯示的圖片 (支援手機長按儲存相簿) -->
+                    <img id="preview-img" alt="佩珀爾幻象發光線稿" class="w-full h-full object-contain select-auto" />
+
+                    <!-- 處理中遮罩 -->
+                    <div id="loading-indicator" class="absolute inset-0 bg-black/75 backdrop-blur-sm hidden flex-col items-center justify-center z-10">
+                        <div class="w-10 h-10 border-4 border-cyan-400 border-t-transparent rounded-full animate-spin mb-2"></div>
+                        <span class="text-xs text-cyan-300 font-medium tracking-wide">正在渲染全息霓虹光暈...</span>
+                    </div>
+                </div>
+
+                <!-- 手機儲存提示與下載按鈕 -->
+                <div class="mt-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                    <div class="text-xs text-slate-400 flex items-start sm:items-center gap-2 bg-slate-950/60 px-3 py-2 rounded-xl border border-slate-800/80">
+                        <i class="fa-solid fa-mobile-screen-button text-cyan-400 text-sm mt-0.5 sm:mt-0"></i>
+                        <span><strong class="text-slate-200">手機存相簿秘訣：</strong>點擊右側下載鈕，或直接<span class="text-cyan-300 font-semibold">長按上方黑色預覽圖</span>選擇「加入照片 / 儲存圖片」。</span>
+                    </div>
+
+                    <button id="btn-download" class="neon-btn text-slate-950 font-bold text-sm px-5 py-3 rounded-xl flex items-center justify-center gap-2 shrink-0 cursor-pointer">
+                        <i class="fa-solid fa-download"></i>
+                        <span>下載 16:9 投影圖</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 上傳新圖片區塊 -->
+            <div id="drop-zone" class="border-2 border-dashed border-slate-700 hover:border-cyan-400/70 bg-slate-900/40 hover:bg-slate-900/70 rounded-2xl p-5 text-center transition cursor-pointer relative overflow-hidden">
+                <input type="file" id="file-input" accept="image/png, image/jpeg, image/webp" class="hidden">
+                <div class="flex flex-col items-center justify-center space-y-2">
+                    <div class="w-12 h-12 rounded-full bg-slate-800/90 flex items-center justify-center text-cyan-400 text-xl mb-1 shadow-inner">
+                        <i class="fa-solid fa-cloud-arrow-up"></i>
+                    </div>
+                    <p class="text-sm font-semibold text-slate-200">點擊上傳您的圖片，或拖曳至此</p>
+                    <p class="text-xs text-slate-400">支援手機相簿選圖、白底黑線稿、去背 PNG 或一般插畫照片</p>
+                    <div class="pt-1 flex flex-wrap justify-center gap-2">
+                        <span class="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300">自動去背</span>
+                        <span class="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300">邊緣偵測</span>
+                        <span class="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300">16:9 自動置中</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 右側/下方：參數微調控制台 (佔 5 欄) -->
+        <div class="lg:col-span-5 flex flex-col space-y-4">
+            <div class="bg-slate-900/60 rounded-2xl p-4 sm:p-5 neon-border space-y-5">
+                <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                    <h2 class="text-sm font-bold text-slate-100 flex items-center gap-2">
+                        <i class="fa-solid fa-sliders text-purple-400"></i>
+                        <span>全息光效與線條調整</span>
+                    </h2>
+                    <button id="btn-reset" class="text-xs text-slate-400 hover:text-cyan-300 transition flex items-center gap-1">
+                        <i class="fa-solid fa-rotate-left"></i>
+                        <span>恢復預設</span>
+                    </button>
+                </div>
+
+                <!-- 1. 線稿提取模式 -->
+                <div class="space-y-2">
+                    <label class="text-xs font-semibold text-slate-300 block">1. 圖片解析模式</label>
+                    <div class="grid grid-cols-2 gap-2 p-1 bg-slate-950 rounded-xl border border-slate-800">
+                        <button type="button" data-mode="lineart" class="mode-btn active py-2 px-3 rounded-lg text-xs font-semibold transition bg-gradient-to-r from-cyan-500/20 to-purple-500/20 text-cyan-300 border border-cyan-500/40">
+                            <i class="fa-solid fa-pen-nib mr-1"></i> 白底黑線稿
+                        </button>
+                        <button type="button" data-mode="edge" class="mode-btn py-2 px-3 rounded-lg text-xs font-semibold transition text-slate-400 hover:text-slate-200 border border-transparent">
+                            <i class="fa-solid fa-wand-magic-sparkles mr-1"></i> 照片/彩圖轉線稿
+                        </button>
+                    </div>
+                    <p id="mode-desc" class="text-[11px] text-slate-400">適合白紙黑線、透明底線稿，自動濾除白色與棋盤格背景。</p>
+                </div>
+
+                <!-- 2. 滑桿參數群組 -->
+                <div class="space-y-4 pt-1">
+                    <!-- 線條靈敏度 (閾值) -->
+                    <div>
+                        <div class="flex justify-between text-xs mb-1.5">
+                            <span class="text-slate-300 font-medium">線條提取靈敏度</span>
+                            <span id="val-threshold" class="text-cyan-400 font-mono">140</span>
+                        </div>
+                        <input type="range" id="param-threshold" min="20" max="240" value="140" class="w-full">
+                    </div>
+
+                    <!-- 線條粗細 (膨脹) -->
+                    <div>
+                        <div class="flex justify-between text-xs mb-1.5">
+                            <span class="text-slate-300 font-medium">線條粗細強化</span>
+                            <span id="val-thickness" class="text-cyan-400 font-mono">1 px</span>
+                        </div>
+                        <input type="range" id="param-thickness" min="0" max="4" step="1" value="1" class="w-full">
+                    </div>
+
+                    <!-- 霓虹發光強度 -->
+                    <div>
+                        <div class="flex justify-between text-xs mb-1.5">
+                            <span class="text-slate-300 font-medium">霓虹光暈強度 (Glow)</span>
+                            <span id="val-glow" class="text-purple-400 font-mono">28</span>
+                        </div>
+                        <input type="range" id="param-glow" min="0" max="60" value="28" class="w-full">
+                    </div>
+
+                    <!-- 投影尺寸縮放 -->
+                    <div>
+                        <div class="flex justify-between text-xs mb-1.5">
+                            <span class="text-slate-300 font-medium">畫面縮放比例</span>
+                            <span id="val-scale" class="text-cyan-400 font-mono">78%</span>
+                        </div>
+                        <input type="range" id="param-scale" min="30" max="110" value="78" class="w-full">
+                    </div>
+                </div>
+
+                <!-- 3. 翻轉與星塵特效開關 -->
+                <div class="pt-2 border-t border-slate-800 space-y-3">
+                    <label class="text-xs font-semibold text-slate-300 block">投影方向與粒子特效</label>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button type="button" id="toggle-flip-h" class="py-2 px-2 rounded-xl bg-slate-950 border border-slate-800 hover:border-slate-600 text-xs text-slate-300 flex flex-col items-center justify-center gap-1 transition">
+                            <i class="fa-solid fa-left-right text-cyan-400"></i>
+                            <span>左右鏡像</span>
+                        </button>
+                        <button type="button" id="toggle-flip-v" class="py-2 px-2 rounded-xl bg-slate-950 border border-slate-800 hover:border-slate-600 text-xs text-slate-300 flex flex-col items-center justify-center gap-1 transition">
+                            <i class="fa-solid fa-up-down text-cyan-400"></i>
+                            <span>上下翻轉</span>
+                        </button>
+                        <button type="button" id="toggle-particles" class="py-2 px-2 rounded-xl bg-cyan-500/15 border border-cyan-500/40 text-xs text-cyan-300 flex flex-col items-center justify-center gap-1 transition">
+                            <i class="fa-solid fa-sparkles text-purple-400"></i>
+                            <span>星塵粒子: 開</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 色彩主題快速切換 -->
+                <div class="pt-2 border-t border-slate-800 space-y-2">
+                    <label class="text-xs font-semibold text-slate-300 block">全息霓虹色系</label>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button type="button" data-theme="cyber" class="theme-btn active py-1.5 px-2 rounded-lg text-xs font-medium border border-cyan-400/60 bg-slate-950 text-cyan-300 flex items-center justify-center gap-1.5">
+                            <span class="w-2.5 h-2.5 rounded-full bg-gradient-to-r from-cyan-400 to-purple-500"></span>
+                            <span>藍紫青(預設)</span>
+                        </button>
+                        <button type="button" data-theme="emerald" class="theme-btn py-1.5 px-2 rounded-lg text-xs font-medium border border-slate-800 bg-slate-950 text-slate-400 hover:text-slate-200 flex items-center justify-center gap-1.5">
+                            <span class="w-2.5 h-2.5 rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400"></span>
+                            <span>翡翠極光</span>
+                        </button>
+                        <button type="button" data-theme="sunset" class="theme-btn py-1.5 px-2 rounded-lg text-xs font-medium border border-slate-800 bg-slate-950 text-slate-400 hover:text-slate-200 flex items-center justify-center gap-1.5">
+                            <span class="w-2.5 h-2.5 rounded-full bg-gradient-to-r from-pink-500 to-amber-400"></span>
+                            <span>賽博粉金</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- 全螢幕投影測試遮罩 -->
+    <div id="fullscreen-overlay" title="點擊任意處退出全螢幕">
+        <img id="fullscreen-img" alt="全螢幕投影測試">
+        <div id="fullscreen-hint" class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-slate-900/80 text-slate-300 text-xs px-4 py-2 rounded-full border border-slate-700 pointer-events-none transition-opacity duration-500">
+            將反射片以 45° 放置於螢幕上方 • 點擊畫面任意處退出
+        </div>
+    </div>
+
+    <!-- 使用說明彈窗 (不使用 alert) -->
+    <div id="help-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                <h3 class="text-base font-bold text-cyan-300 flex items-center gap-2">
+                    <i class="fa-solid fa-lightbulb"></i>
+                    <span>單側佩珀爾幻象投影教學</span>
+                </h3>
+                <button id="btn-close-help" class="text-slate-400 hover:text-white p-1">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <div class="space-y-3 text-xs text-slate-300 leading-relaxed">
+                <p><strong class="text-white">1. 準備螢幕與反射片：</strong>將平板或手機平放於桌面，並將螢幕亮度調至最高、關閉自動休眠。</p>
+                <p><strong class="text-white">2. 擺放 45 度透明片：</strong>將透明壓克力片或投影片以 <span class="text-cyan-300 font-semibold">45 度角</span>斜立在平板螢幕上方，您坐在正面平視透明片即可看到恐龍懸浮在空中！</p>
+                <p><strong class="text-white">3. 鏡像修正：</strong>因為光線經過一次反射會產生鏡像，若發現圖案方向反了，請開啟控制面板中的<span class="text-cyan-300 font-semibold">「上下翻轉」</span>或<span class="text-cyan-300 font-semibold">「左右鏡像」</span>再下載。</p>
+                <p><strong class="text-white">4. 儲存至手機相簿：</strong>iPhone / Android 使用者若點擊下載按鈕沒反應，只要直接在黑色預覽圖上<span class="text-purple-300 font-semibold">長按不放</span>，就能直接存入系統相簿。</p>
+            </div>
+            <button id="btn-confirm-help" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 font-semibold text-xs transition">
+                我知道了，開始製作
+            </button>
+        </div>
+    </div>
+
+    <!-- 提示訊息 Toast -->
+    <div id="toast" class="fixed bottom-5 right-5 bg-slate-900 border border-cyan-500/40 text-cyan-200 text-xs px-4 py-3 rounded-xl shadow-lg transform translate-y-20 opacity-0 transition-all duration-300 z-50 flex items-center gap-2">
+        <i class="fa-solid fa-circle-check text-cyan-400"></i>
+        <span id="toast-msg">圖片已準備就緒</span>
+    </div>
+
+    <script>
+        /**
+         * 佩珀爾幻象發光線稿轉換引擎
+         * 負責讀取上傳圖片、提取線條（去背/邊緣偵測）、套用多層霓虹發光與星塵粒子，並輸出 16:9 PNG
+         */
+        document.addEventListener('DOMContentLoaded', () => {
+            // DOM 元素參考
+            const outputCanvas = document.getElementById('output-canvas');
+            const ctx = outputCanvas.getContext('2d', { willReadFrequently: true });
+            const previewImg = document.getElementById('preview-img');
+            const fullscreenOverlay = document.getElementById('fullscreen-overlay');
+            const fullscreenImg = document.getElementById('fullscreen-img');
+            const fullscreenHint = document.getElementById('fullscreen-hint');
+            const fileInput = document.getElementById('file-input');
+            const dropZone = document.getElementById('drop-zone');
+            const loadingIndicator = document.getElementById('loading-indicator');
+
+            // 狀態設定
+            const state = {
+                sourceImage: null,       // 原始 HTMLImageElement 或 Canvas
+                mode: 'lineart',         // 'lineart' (白底黑線) 或 'edge' (照片邊緣偵測)
+                threshold: 140,          // 線條靈敏度 (20 ~ 240)
+                thickness: 1,            // 線條加粗半徑 (0 ~ 4)
+                glow: 28,                // 外發光強度 (0 ~ 60)
+                scale: 0.78,             // 畫面縮放比例 (0.3 ~ 1.1)
+                flipH: false,            // 左右鏡像
+                flipV: false,            // 上下翻轉
+                particles: true,         // 星塵粒子開關
+                theme: 'cyber'           // 色彩主題: 'cyber', 'emerald', 'sunset'
+            };
+
+            // 色彩主題配置
+            const themes = {
+                cyber: {
+                    stops: [
+                        { pos: 0.0, color: '#00f2fe' }, // 亮青色
+                        { pos: 0.45, color: '#4facfe' }, // 電光藍
+                        { pos: 0.85, color: '#b465da' }, // 霓虹紫
+                        { pos: 1.0, color: '#d946ef' }  // 紫紅色
+                    ],
+                    glowPrimary: '#00f2fe',
+                    glowSecondary: '#b465da',
+                    coreTint: 'rgba(224, 247, 255, 0.85)'
+                },
+                emerald: {
+                    stops: [
+                        { pos: 0.0, color: '#a7f3d0' },
+                        { pos: 0.5, color: '#10b981' },
+                        { pos: 1.0, color: '#06b6d4' }
+                    ],
+                    glowPrimary: '#10b981',
+                    glowSecondary: '#00f2fe',
+                    coreTint: 'rgba(236, 253, 245, 0.85)'
+                },
+                sunset: {
+                    stops: [
+                        { pos: 0.0, color: '#fde047' },
+                        { pos: 0.5, color: '#f43f5e' },
+                        { pos: 1.0, color: '#c026d3' }
+                    ],
+                    glowPrimary: '#f43f5e',
+                    glowSecondary: '#fbbf24',
+                    coreTint: 'rgba(255, 241, 242, 0.85)'
+                }
+            };
+
+            // 顯示 Toast 提示
+            let toastTimer;
+            function showToast(msg) {
+                const toast = document.getElementById('toast');
+                document.getElementById('toast-msg').textContent = msg;
+                toast.classList.remove('translate-y-20', 'opacity-0');
+                clearTimeout(toastTimer);
+                toastTimer = setTimeout(() => {
+                    toast.classList.add('translate-y-20', 'opacity-0');
+                }, 2800);
+            }
+
+            /**
+             * 產生預設的發條恐龍線稿 (使用高解析度向量路徑繪製，讓使用者一打開就能看到完美示範)
+             */
+            function createDefaultDinoImage() {
+                const tempCanvas = document.createElement('canvas');
+                tempCanvas.width = 900;
+                tempCanvas.height = 900;
+                const tCtx = tempCanvas.getContext('2d');
+
+                // 白底黑線稿格式
+                tCtx.fillStyle = '#ffffff';
+                tCtx.fillRect(0, 0, 900, 900);
+
+                tCtx.strokeStyle = '#000000';
+                tCtx.fillStyle = '#000000';
+                tCtx.lineWidth = 10;
+                tCtx.lineCap = 'round';
+                tCtx.lineJoin = 'round';
+
+                tCtx.save();
+                tCtx.translate(150, 70);
+                tCtx.scale(1.15, 1.15);
+
+                // 1. 發條鑰匙 (背後)
+                tCtx.beginPath();
+                tCtx.moveTo(355, 235);
+                tCtx.lineTo(425, 215);
+                tCtx.moveTo(358, 250);
+                tCtx.lineTo(425, 235);
+                tCtx.stroke();
+                // 發條雙圓環
+                tCtx.beginPath();
+                tCtx.arc(445, 205, 22, 0, Math.PI * 2);
+                tCtx.stroke();
+                tCtx.beginPath();
+                tCtx.arc(445, 205, 8, 0, Math.PI * 2);
+                tCtx.stroke();
+
+                tCtx.beginPath();
+                tCtx.arc(452, 245, 22, 0, Math.PI * 2);
+                tCtx.stroke();
+                tCtx.beginPath();
+                tCtx.arc(452, 245, 8, 0, Math.PI * 2);
+                tCtx.stroke();
+
+                // 2. 背鰭 (三角形鋸齒)
+                const spikes = [
+                    [[280, 62], [355, 35], [345, 108]],
+                    [[345, 112], [405, 115], [352, 168]],
+                    [[352, 172], [412, 185], [356, 232]],
+                    [[358, 258], [420, 275], [368, 318]],
+                    [[372, 322], [435, 332], [392, 378]],
+                    [[402, 382], [462, 375], [438, 418]],
+                    [[450, 418], [505, 395], [495, 432]]
+                ];
+                spikes.forEach(tri => {
+                    tCtx.beginPath();
+                    tCtx.moveTo(tri[0][0], tri[0][1]);
+                    tCtx.lineTo(tri[1][0], tri[1][1]);
+                    tCtx.lineTo(tri[2][0], tri[2][1]);
+                    tCtx.stroke();
+                });
+
+                // 3. 恐龍主體輪廓 (頭、背、尾巴、後腿)
+                tCtx.beginPath();
+                // 頭頂到鼻子
+                tCtx.moveTo(280, 62);
+                tCtx.bezierCurveTo(210, 42, 85, 52, 65, 95);
+                tCtx.bezierCurveTo(45, 140, 52, 230, 82, 258);
+                // 下巴
+                tCtx.bezierCurveTo(115, 285, 215, 282, 265, 262);
+                tCtx.stroke();
+
+                // 嘴巴與小尖牙
+                tCtx.beginPath();
+                tCtx.moveTo(82, 255);
+                tCtx.quadraticCurveTo(150, 245, 198, 222);
+                tCtx.stroke();
+                // 嘴角線
+                tCtx.beginPath();
+                tCtx.moveTo(192, 210);
+                tCtx.quadraticCurveTo(202, 222, 210, 232);
+                tCtx.stroke();
+                // 尖牙
+                tCtx.beginPath();
+                tCtx.moveTo(162, 236);
+                tCtx.lineTo(176, 254);
+                tCtx.lineTo(186, 228);
+                tCtx.stroke();
+
+                // 鼻孔與酷酷的半閉眼睛
+                tCtx.beginPath();
+                tCtx.arc(92, 132, 6, 0, Math.PI * 2);
+                tCtx.fill();
+
+                // 眉毛
+                tCtx.beginPath();
+                tCtx.moveTo(185, 112);
+                tCtx.lineTo(202, 108);
+                tCtx.stroke();
+
+                // 眼皮線
+                tCtx.beginPath();
+                tCtx.moveTo(185, 128);
+                tCtx.lineTo(248, 120);
+                tCtx.stroke();
+                // 眼珠
+                tCtx.beginPath();
+                tCtx.arc(212, 132, 16, 0, Math.PI, false);
+                tCtx.fill();
+
+                // 背部到尾巴尖端
+                tCtx.beginPath();
+                tCtx.moveTo(280, 62);
+                tCtx.bezierCurveTo(365, 85, 345, 245, 375, 330);
+                tCtx.bezierCurveTo(405, 415, 485, 445, 535, 415);
+                tCtx.bezierCurveTo(552, 405, 562, 425, 552, 465);
+                // 尾巴下緣連到大腿後方
+                tCtx.bezierCurveTo(535, 535, 465, 595, 405, 615);
+                tCtx.stroke();
+
+                // 尾巴下側條紋
+                tCtx.beginPath();
+                tCtx.moveTo(408, 578);
+                tCtx.quadraticCurveTo(475, 555, 528, 515);
+                tCtx.stroke();
+                [[435, 568, 442, 598], [468, 554, 476, 580], [498, 536, 505, 558]].forEach(l => {
+                    tCtx.beginPath();
+                    tCtx.moveTo(l[0], l[1]);
+                    tCtx.lineTo(l[2], l[3]);
+                    tCtx.stroke();
+                });
+
+                // 4. 肚子與橫紋
+                tCtx.beginPath();
+                tCtx.moveTo(172, 276);
+                tCtx.bezierCurveTo(125, 395, 118, 545, 178, 608);
+                tCtx.quadraticCurveTo(225, 632, 275, 635);
+                tCtx.stroke();
+
+                // 肚子右側輪廓
+                tCtx.beginPath();
+                tCtx.moveTo(228, 274);
+                tCtx.bezierCurveTo(212, 365, 232, 465, 305, 535);
+                tCtx.stroke();
+
+                // 肚子橫條紋
+                const bellyLines = [
+                    [164, 305, 224, 302],
+                    [153, 342, 223, 338],
+                    [144, 380, 226, 375],
+                    [138, 420, 235, 412],
+                    [136, 460, 250, 448],
+                    [140, 500, 268, 484],
+                    [148, 540, 286, 518],
+                    [164, 578, 276, 562],
+                    [192, 606, 272, 596]
+                ];
+                bellyLines.forEach(b => {
+                    tCtx.beginPath();
+                    tCtx.moveTo(b[0], b[1]);
+                    tCtx.quadraticCurveTo((b[0]+b[2])/2, b[1]+6, b[2], b[3]);
+                    tCtx.stroke();
+                });
+
+                // 5. 小手手
+                // 左手
+                tCtx.beginPath();
+                tCtx.moveTo(148, 355);
+                tCtx.lineTo(105, 382);
+                tCtx.quadraticCurveTo(95, 392, 112, 395);
+                tCtx.quadraticCurveTo(102, 408, 122, 408);
+                tCtx.lineTo(138, 402);
+                tCtx.stroke();
+
+                // 右手
+                tCtx.beginPath();
+                tCtx.moveTo(232, 378);
+                tCtx.lineTo(198, 395);
+                tCtx.quadraticCurveTo(188, 404, 206, 408);
+                tCtx.quadraticCurveTo(198, 418, 218, 418);
+                tCtx.lineTo(242, 408);
+                tCtx.stroke();
+
+                // 6. 粗壯的雙腿與腳趾
+                // 右腿 (前景)
+                tCtx.beginPath();
+                tCtx.moveTo(318, 515);
+                tCtx.bezierCurveTo(265, 535, 268, 615, 298, 665);
+                tCtx.lineTo(298, 688);
+                // 腳底
+                tCtx.lineTo(395, 688);
+                tCtx.lineTo(392, 665);
+                tCtx.bezierCurveTo(418, 620, 415, 555, 388, 525);
+                tCtx.stroke();
+
+                // 右腳趾
+                [312, 338, 364, 384].forEach((x, idx) => {
+                    tCtx.beginPath();
+                    tCtx.arc(x, 688, 11, Math.PI, 0, false);
+                    tCtx.stroke();
+                });
+
+                // 左腿 (背景)
+                tCtx.beginPath();
+                tCtx.moveTo(152, 565);
+                tCtx.bezierCurveTo(142, 605, 152, 645, 162, 668);
+                tCtx.lineTo(232, 668);
+                tCtx.lineTo(232, 632);
+                tCtx.stroke();
+
+                // 左腳趾
+                [174, 198, 220].forEach(x => {
+                    tCtx.beginPath();
+                    tCtx.arc(x, 668, 10, Math.PI, 0, false);
+                    tCtx.stroke();
+                });
+
+                tCtx.restore();
+
+                const img = new Image();
+                img.onload = () => {
+                    state.sourceImage = img;
+                    renderHologram();
+                };
+                img.src = tempCanvas.toDataURL('image/png');
+            }
+
+            /**
+             * 核心渲染管線：將 sourceImage 轉換為 16:9 佩珀爾幻象發光線稿
+             */
+            function renderHologram() {
+                if (!state.sourceImage) return;
+
+                loadingIndicator.classList.remove('hidden');
+                loadingIndicator.classList.add('flex');
+
+                // 使用 requestAnimationFrame 確保 UI 先更新 Loading 狀態
+                requestAnimationFrame(() => {
+                    setTimeout(() => {
+                        try {
+                            const W = outputCanvas.width;  // 1920
+                            const H = outputCanvas.height; // 1080
+
+                            // 1. 填充純黑背景 (#000000 對於佩珀爾幻象至關重要，螢幕不發光處才不會產生鬼影)
+                            ctx.save();
+                            ctx.fillStyle = '#000000';
+                            ctx.fillRect(0, 0, W, H);
+
+                            // 2. 計算圖片在 16:9 畫布中的目標尺寸與置中座標
+                            const imgW = state.sourceImage.width;
+                            const imgH = state.sourceImage.height;
+                            const maxBoxW = W * 0.85 * state.scale;
+                            const maxBoxH = H * 0.90 * state.scale;
+                            const ratio = Math.min(maxBoxW / imgW, maxBoxH / imgH);
+
+                            const targetW = Math.max(10, Math.round(imgW * ratio));
+                            const targetH = Math.max(10, Math.round(imgH * ratio));
+                            const offsetX = Math.round((W - targetW) / 2);
+                            const offsetY = Math.round((H - targetH) / 2);
+
+                            // 3. 在離屏畫布提取純線稿遮罩 (Alpha Mask)
+                            const maskCanvas = extractLineArtMask(state.sourceImage, targetW, targetH);
+
+                            // 4. 建立帶有漸層色彩的線稿層 (Colored Line Layer)
+                            const coloredLineCanvas = document.createElement('canvas');
+                            coloredLineCanvas.width = targetW;
+                            coloredLineCanvas.height = targetH;
+                            const cCtx = coloredLineCanvas.getContext('2d');
+
+                            // 先畫上提取出的白色線稿遮罩
+                            cCtx.drawImage(maskCanvas, 0, 0);
+
+                            // 使用 source-in 混合模式套用斜向藍紫青霓虹漸層
+                            cCtx.globalCompositeOperation = 'source-in';
+                            const themeCfg = themes[state.theme];
+                            const grad = cCtx.createLinearGradient(0, 0, targetW, targetH);
+                            themeCfg.stops.forEach(s => grad.addColorStop(s.pos, s.color));
+                            cCtx.fillStyle = grad;
+                            cCtx.fillRect(0, 0, targetW, targetH);
+
+                            // 5. 套用鏡像與翻轉變換至主畫布
+                            ctx.translate(W / 2, H / 2);
+                            ctx.scale(state.flipH ? -1 : 1, state.flipV ? -1 : 1);
+                            ctx.translate(-W / 2, -H / 2);
+
+                            // 6. 多層次霓虹外發光渲染 (模擬真實雷射全息投影光暈)
+                            if (state.glow > 0) {
+                                // 第一層：大範圍柔和擴散光暈
+                                ctx.save();
+                                ctx.shadowColor = themeCfg.glowSecondary;
+                                ctx.shadowBlur = state.glow * 1.8;
+                                ctx.globalAlpha = 0.75;
+                                ctx.drawImage(coloredLineCanvas, offsetX, offsetY);
+                                ctx.restore();
+
+                                // 第二層：中範圍高亮度主色光暈
+                                ctx.save();
+                                ctx.shadowColor = themeCfg.glowPrimary;
+                                ctx.shadowBlur = state.glow * 0.9;
+                                ctx.globalAlpha = 0.95;
+                                ctx.drawImage(coloredLineCanvas, offsetX, offsetY);
+                                ctx.restore();
+                            }
+
+                            // 第三層：銳利的漸層線條本體
+                            ctx.save();
+                            ctx.globalAlpha = 1.0;
+                            ctx.drawImage(coloredLineCanvas, offsetX, offsetY);
+                            ctx.restore();
+
+                            // 第四層：極細的亮白光芯 (增加立體發光感)
+                            ctx.save();
+                            ctx.globalCompositeOperation = 'screen';
+                            ctx.globalAlpha = 0.45;
+                            ctx.drawImage(maskCanvas, offsetX, offsetY);
+                            ctx.restore();
+
+                            // 7. 繪製全息發光星塵粒子 (围绕線條周圍隨機分佈)
+                            if (state.particles) {
+                                drawStardustParticles(ctx, maskCanvas, offsetX, offsetY, themeCfg);
+                            }
+
+                            ctx.restore();
+
+                            // 8. 輸出至 <img> 元素供預覽、全螢幕測試與手機長按保存
+                            const dataUrl = outputCanvas.toDataURL('image/png');
+                            previewImg.src = dataUrl;
+                            fullscreenImg.src = dataUrl;
+
+                        } catch (err) {
+                            console.error('渲染錯誤:', err);
+                            showToast('圖片處理發生錯誤，請嘗試更換圖片');
+                        } finally {
+                            loadingIndicator.classList.add('hidden');
+                            loadingIndicator.classList.remove('flex');
+                        }
+                    }, 20);
+                });
+            }
+
+            /**
+             * 提取線稿遮罩 (回傳透明底、純白線條的 Canvas)
+             */
+            function extractLineArtMask(img, w, h) {
+                const tempCanvas = document.createElement('canvas');
+                tempCanvas.width = w;
+                tempCanvas.height = h;
+                const tCtx = tempCanvas.getContext('2d', { willReadFrequently: true });
+
+                // 繪製原圖
+                tCtx.drawImage(img, 0, 0, w, h);
+                const imgData = tCtx.getImageData(0, 0, w, h);
+                const data = imgData.data;
+
+                // 建立輸出像素緩衝區
+                const outData = tCtx.createImageData(w, h);
+                const out = outData.data;
+
+                if (state.mode === 'lineart') {
+                    // 模式 A：白底黑線稿 / 透明底線稿提取
+                    // 自動偵測是否原本就是透明背景去背圖
+                    let transparentPixels = 0;
+                    for (let i = 3; i < data.length; i += 40) {
+                        if (data[i] < 128) transparentPixels++;
+                    }
+                    const isAlreadyTransparent = transparentPixels > (data.length / 40) * 0.25;
+
+                    const thresh = state.threshold; // 預設 140
+
+                    for (let i = 0; i < data.length; i += 4) {
+                        const r = data[i];
+                        const g = data[i + 1];
+                        const b = data[i + 2];
+                        const a = data[i + 3];
+
+                        if (a < 30) {
+                            // 原本就是透明區域
+                            out[i + 3] = 0;
+                            continue;
+                        }
+
+                        // 計算人眼感知亮度 (Luminance)
+                        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+
+                        if (isAlreadyTransparent) {
+                            // 若已是去背 PNG，保留不透明的線條並反白
+                            out[i] = 255;
+                            out[i + 1] = 255;
+                            out[i + 2] = 255;
+                            out[i + 3] = a;
+                        } else {
+                            // 白底黑線稿：亮度越低（越黑）的線條，Alpha 越高
+                            // 同時濾除常見的淺灰棋盤格背景 (亮度通常 > 195)
+                            if (lum < thresh) {
+                                // 平滑抗鋸齒過渡
+                                const strength = Math.min(255, ((thresh - lum) / thresh) * 255 * 1.6);
+                                out[i] = 255;
+                                out[i + 1] = 255;
+                                out[i + 2] = 255;
+                                out[i + 3] = strength;
+                            } else {
+                                out[i + 3] = 0;
+                            }
+                        }
+                    }
+                } else {
+                    // 模式 B：Sobel 邊緣偵測 (適合彩色插畫或一般照片轉發光線稿)
+                    const gray = new Float32Array(w * h);
+                    for (let i = 0; i < w * h; i++) {
+                        const idx = i * 4;
+                        const a = data[idx + 3] / 255;
+                        // 透明處視為白色背景
+                        const r = data[idx] * a + 255 * (1 - a);
+                        const g = data[idx + 1] * a + 255 * (1 - a);
+                        const b = data[idx + 2] * a + 255 * (1 - a);
+                        gray[i] = 0.299 * r + 0.587 * g + 0.114 * b;
+                    }
+
+                    // 靈敏度轉換為梯度門檻
+                    const edgeThresh = Math.max(15, (260 - state.threshold) * 0.65);
+
+                    for (let y = 1; y < h - 1; y++) {
+                        for (let x = 1; x < w - 1; x++) {
+                            const idx = y * w + x;
+                            // Sobel 卷積核
+                            const gx =
+                                -gray[idx - w - 1] + gray[idx - w + 1] +
+                                -2 * gray[idx - 1] + 2 * gray[idx + 1] +
+                                -gray[idx + w - 1] + gray[idx + w + 1];
+
+                            const gy =
+                                -gray[idx - w - 1] - 2 * gray[idx - w] - gray[idx - w + 1] +
+                                gray[idx + w - 1] + 2 * gray[idx + w] + gray[idx + w + 1];
+
+                            const mag = Math.sqrt(gx * gx + gy * gy);
+                            const outIdx = idx * 4;
+
+                            if (mag > edgeThresh) {
+                                const alpha = Math.min(255, ((mag - edgeThresh) / edgeThresh) * 220 + 60);
+                                out[outIdx] = 255;
+                                out[outIdx + 1] = 255;
+                                out[outIdx + 2] = 255;
+                                out[outIdx + 3] = alpha;
+                            } else {
+                                out[outIdx + 3] = 0;
+                            }
+                        }
+                    }
+                }
+
+                tCtx.putImageData(outData, 0, 0);
+
+                // 線條加粗處理 (透過多方向微偏移疊加實現高速膨脹效果)
+                if (state.thickness > 0) {
+                    const thickCanvas = document.createElement('canvas');
+                    thickCanvas.width = w;
+                    thickCanvas.height = h;
+                    const tkCtx = thickCanvas.getContext('2d');
+                    const r = state.thickness;
+
+                    for (let dx = -r; dx <= r; dx++) {
+                        for (let dy = -r; dy <= r; dy++) {
+                            if (dx * dx + dy * dy <= r * r + 0.5) {
+                                tkCtx.drawImage(tempCanvas, dx, dy);
+                            }
+                        }
+                    }
+                    return thickCanvas;
+                }
+
+                return tempCanvas;
+            }
+
+            /**
+             * 在線條周圍點綴發光星塵粒子，還原全息投影的細膩光點
+             */
+            function drawStardustParticles(targetCtx, maskCanvas, offsetX, offsetY, themeCfg) {
+                const w = maskCanvas.width;
+                const h = maskCanvas.height;
+                const mCtx = maskCanvas.getContext('2d');
+                const imgData = mCtx.getImageData(0, 0, w, h).data;
+
+                // 收集有線條的座標點 (每 6 像素取樣一次提升效能)
+                const linePoints = [];
+                for (let y = 0; y < h; y += 6) {
+                    for (let x = 0; x < w; x += 6) {
+                        const alpha = imgData[(y * w + x) * 4 + 3];
+                        if (alpha > 120) {
+                            linePoints.push({ x, y });
+                        }
+                    }
+                }
+
+                if (linePoints.length === 0) return;
+
+                // 固定隨機種子，避免每次微調滑桿時粒子劇烈閃爍
+                let seed = 12345;
+                function pseudoRandom() {
+                    seed = (seed * 16807) % 2147483647;
+                    return (seed - 1) / 2147483646;
+                }
+
+                const particleCount = Math.min(260, Math.floor(linePoints.length * 0.12));
+                targetCtx.save();
+
+                for (let i = 0; i < particleCount; i++) {
+                    const pt = linePoints[Math.floor(pseudoRandom() * linePoints.length)];
+                    // 在線條周圍 4 ~ 26px 範圍內散開
+                    const angle = pseudoRandom() * Math.PI * 2;
+                    const dist = 4 + pseudoRandom() * 24;
+                    const px = offsetX + pt.x + Math.cos(angle) * dist;
+                    const py = offsetY + pt.y + Math.sin(angle) * dist;
+                    const radius = 0.8 + pseudoRandom() * 1.8;
+
+                    // 根據位置決定粒子顏色 (青色或紫色)
+                    const isLeftTop = (pt.x / w + pt.y / h) < 1.0;
+                    targetCtx.fillStyle = isLeftTop ? themeCfg.glowPrimary : themeCfg.glowSecondary;
+                    targetCtx.shadowColor = targetCtx.fillStyle;
+                    targetCtx.shadowBlur = 6;
+                    targetCtx.globalAlpha = 0.35 + pseudoRandom() * 0.55;
+
+                    targetCtx.beginPath();
+                    targetCtx.arc(px, py, radius, 0, Math.PI * 2);
+                    targetCtx.fill();
+                }
+
+                targetCtx.restore();
+            }
+
+            /**
+             * 處理使用者上傳的圖片檔案
+             */
+            function handleImageUpload(file) {
+                if (!file || !file.type.startsWith('image/')) {
+                    showToast('請上傳有效的圖片檔案 (PNG, JPG, WEBP)');
+                    return;
+                }
+
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        state.sourceImage = img;
+                        renderHologram();
+                        showToast('圖片上傳成功，已轉換為全息發光線稿！');
+                    };
+                    img.src = e.target.result;
+                };
+                reader.readAsDataURL(file);
+            }
+
+            // 綁定上傳事件 (點擊 & 拖曳)
+            dropZone.addEventListener('click', () => fileInput.click());
+            fileInput.addEventListener('change', (e) => {
+                if (e.target.files && e.target.files[0]) {
+                    handleImageUpload(e.target.files[0]);
+                }
+            });
+
+            dropZone.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                dropZone.classList.add('border-cyan-400', 'bg-slate-900/80');
+            });
+            dropZone.addEventListener('dragleave', () => {
+                dropZone.classList.remove('border-cyan-400', 'bg-slate-900/80');
+            });
+            dropZone.addEventListener('drop', (e) => {
+                e.preventDefault();
+                dropZone.classList.remove('border-cyan-400', 'bg-slate-900/80');
+                if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+                    handleImageUpload(e.dataTransfer.files[0]);
+                }
+            });
+
+            // 綁定模式切換按鈕
+            document.querySelectorAll('.mode-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.mode-btn').forEach(b => {
+                        b.classList.remove('active', 'bg-gradient-to-r', 'from-cyan-500/20', 'to-purple-500/20', 'text-cyan-300', 'border-cyan-500/40');
+                        b.classList.add('text-slate-400', 'border-transparent');
+                    });
+                    btn.classList.add('active', 'bg-gradient-to-r', 'from-cyan-500/20', 'to-purple-500/20', 'text-cyan-300', 'border-cyan-500/40');
+                    btn.classList.remove('text-slate-400', 'border-transparent');
+
+                    state.mode = btn.dataset.mode;
+                    const desc = document.getElementById('mode-desc');
+                    if (state.mode === 'lineart') {
+                        desc.textContent = '適合白紙黑線、透明底線稿，自動濾除白色與棋盤格背景。';
+                    } else {
+                        desc.textContent = '使用 Sobel 邊緣偵測演算法，自動從彩色插畫或照片中提取發光輪廓。';
+                    }
+                    renderHologram();
+                });
+            });
+
+            // 綁定滑桿控制
+            const bindSlider = (id, valId, stateKey, formatter, transform = v => Number(v)) => {
+                const slider = document.getElementById(id);
+                const label = document.getElementById(valId);
+                slider.addEventListener('input', (e) => {
+                    const raw = e.target.value;
+                    label.textContent = formatter(raw);
+                    state[stateKey] = transform(raw);
+                });
+                slider.addEventListener('change', () => renderHologram());
+            };
+
+            bindSlider('param-threshold', 'val-threshold', 'threshold', v => v);
+            bindSlider('param-thickness', 'val-thickness', 'thickness', v => `${v} px`);
+            bindSlider('param-glow', 'val-glow', 'glow', v => v);
+            bindSlider('param-scale', 'val-scale', 'scale', v => `${v}%`, v => Number(v) / 100);
+
+            // 綁定翻轉與星塵按鈕
+            const btnFlipH = document.getElementById('toggle-flip-h');
+            btnFlipH.addEventListener('click', () => {
+                state.flipH = !state.flipH;
+                btnFlipH.classList.toggle('bg-cyan-500/15', state.flipH);
+                btnFlipH.classList.toggle('border-cyan-500/40', state.flipH);
+                btnFlipH.classList.toggle('text-cyan-300', state.flipH);
+                renderHologram();
+            });
+
+            const btnFlipV = document.getElementById('toggle-flip-v');
+            btnFlipV.addEventListener('click', () => {
+                state.flipV = !state.flipV;
+                btnFlipV.classList.toggle('bg-cyan-500/15', state.flipV);
+                btnFlipV.classList.toggle('border-cyan-500/40', state.flipV);
+                btnFlipV.classList.toggle('text-cyan-300', state.flipV);
+                renderHologram();
+            });
+
+            const btnParticles = document.getElementById('toggle-particles');
+            btnParticles.addEventListener('click', () => {
+                state.particles = !state.particles;
+                btnParticles.querySelector('span').textContent = `星塵粒子: ${state.particles ? '開' : '關'}`;
+                btnParticles.classList.toggle('bg-cyan-500/15', state.particles);
+                btnParticles.classList.toggle('border-cyan-500/40', state.particles);
+                btnParticles.classList.toggle('text-cyan-300', state.particles);
+                btnParticles.classList.toggle('bg-slate-950', !state.particles);
+                btnParticles.classList.toggle('border-slate-800', !state.particles);
+                btnParticles.classList.toggle('text-slate-400', !state.particles);
+                renderHologram();
+            });
+
+            // 綁定色彩主題切換
+            document.querySelectorAll('.theme-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.theme-btn').forEach(b => {
+                        b.classList.remove('active', 'border-cyan-400/60', 'text-cyan-300');
+                        b.classList.add('border-slate-800', 'text-slate-400');
+                    });
+                    btn.classList.add('active', 'border-cyan-400/60', 'text-cyan-300');
+                    btn.classList.remove('border-slate-800', 'text-slate-400');
+                    state.theme = btn.dataset.theme;
+                    renderHologram();
+                });
+            });
+
+            // 恢復預設按鈕
+            document.getElementById('btn-reset').addEventListener('click', () => {
+                state.threshold = 140;
+                state.thickness = 1;
+                state.glow = 28;
+                state.scale = 0.78;
+                state.flipH = false;
+                state.flipV = false;
+                state.particles = true;
+
+                document.getElementById('param-threshold').value = 140;
+                document.getElementById('val-threshold').textContent = '140';
+                document.getElementById('param-thickness').value = 1;
+                document.getElementById('val-thickness').textContent = '1 px';
+                document.getElementById('param-glow').value = 28;
+                document.getElementById('val-glow').textContent = '28';
+                document.getElementById('param-scale').value = 78;
+                document.getElementById('val-scale').textContent = '78%';
+
+                btnFlipH.classList.remove('bg-cyan-500/15', 'border-cyan-500/40', 'text-cyan-300');
+                btnFlipV.classList.remove('bg-cyan-500/15', 'border-cyan-500/40', 'text-cyan-300');
+                btnParticles.querySelector('span').textContent = '星塵粒子: 開';
+                btnParticles.classList.add('bg-cyan-500/15', 'border-cyan-500/40', 'text-cyan-300');
+
+                renderHologram();
+                showToast('已恢復預設參數');
+            });
+
+            // 下載 16:9 圖片按鈕
+            document.getElementById('btn-download').addEventListener('click', () => {
+                try {
+                    const dataUrl = outputCanvas.toDataURL('image/png');
+                    const link = document.createElement('a');
+                    link.download = `peppers-ghost-hologram-${Date.now()}.png`;
+                    link.href = dataUrl;
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                    showToast('已觸發下載！若手機未自動存入相簿，請長按上方預覽圖保存');
+                } catch (e) {
+                    showToast('請直接長按上方預覽圖儲存至手機相簿');
+                }
+            });
+
+            // 全螢幕投影測試模式
+            document.getElementById('btn-fullscreen').addEventListener('click', () => {
+                fullscreenOverlay.classList.add('active');
+                fullscreenHint.style.opacity = '1';
+                // 嘗試請求瀏覽器原生全螢幕
+                if (fullscreenOverlay.requestFullscreen) {
+                    fullscreenOverlay.requestFullscreen().catch(() => {});
+                } else if (fullscreenOverlay.webkitRequestFullscreen) {
+                    fullscreenOverlay.webkitRequestFullscreen().catch(() => {});
+                }
+                setTimeout(() => {
+                    fullscreenHint.style.opacity = '0';
+                }, 3000);
+            });
+
+            fullscreenOverlay.addEventListener('click', () => {
+                fullscreenOverlay.classList.remove('active');
+                if (document.fullscreenElement) {
+                    document.exitFullscreen().catch(() => {});
+                } else if (document.webkitFullscreenElement) {
+                    document.webkitExitFullscreen().catch(() => {});
+                }
+            });
+
+            // 使用說明彈窗控制
+            const helpModal = document.getElementById('help-modal');
+            document.getElementById('btn-help').addEventListener('click', () => {
+                helpModal.classList.remove('hidden');
+                helpModal.classList.add('flex');
+            });
+            const closeHelp = () => {
+                helpModal.classList.add('hidden');
+                helpModal.classList.remove('flex');
+            };
+            document.getElementById('btn-close-help').addEventListener('click', closeHelp);
+            document.getElementById('btn-confirm-help').addEventListener('click', closeHelp);
+            helpModal.addEventListener('click', (e) => {
+                if (e.target === helpModal) closeHelp();
+            });
+
+            // 初始化：繪製預設發條恐龍全息線稿
+            createDefaultDinoImage();
+        });
+    </script>
+</body>
+</html>
